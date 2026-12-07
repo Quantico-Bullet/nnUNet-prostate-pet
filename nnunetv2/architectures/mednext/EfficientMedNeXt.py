@@ -322,10 +322,7 @@ class EfficientMedNeXt(nn.Module):
                 )
                 for i in range(block_counts[8])]
             )
-            self.out_0 = OutBlock(in_channels=dec_num_channels[0], n_classes=num_classes, dim=dim)
-            
-        # Used to fix PyTorch checkpointing bug
-        self.dummy_tensor = nn.Parameter(torch.tensor([1.]), requires_grad=True)  
+            self.out_0 = OutBlock(in_channels=dec_num_channels[0], n_classes=num_classes, dim=dim) 
 
         if deep_supervision: #and mode == 'train':
             self.out_1 = OutBlock(in_channels=dec_num_channels[1], n_classes=num_classes, dim=dim)#, stride=2)
@@ -344,7 +341,7 @@ class EfficientMedNeXt(nn.Module):
         https://discuss.pytorch.org/t/checkpoint-with-no-grad-requiring-inputs-problem/19117/9
         """
         for l in sequential_block:
-            x = checkpoint.checkpoint(l, x, self.dummy_tensor)
+            x = checkpoint.checkpoint(l, x, use_reentrant=False)
         return x
 
 
@@ -353,56 +350,56 @@ class EfficientMedNeXt(nn.Module):
         x = self.stem(x)
         
         if self.do_checkpointing:
-            x_res_0 = self.iterative_checkpoint(self.enc_block_0, x)
-            x = checkpoint.checkpoint(self.down_0, x_res_0, self.dummy_tensor)
-            x_res_1 = self.iterative_checkpoint(self.enc_block_1, x)
-            x = checkpoint.checkpoint(self.down_1, x_res_1, self.dummy_tensor)
+            x_res_0 = self.iterative_checkpoint(self.enc_block_0, x, use_reentrant=False)
+            x = checkpoint.checkpoint(self.down_0, x_res_0)
+            x_res_1 = self.iterative_checkpoint(self.enc_block_1, x, use_reentrant=False)
+            x = checkpoint.checkpoint(self.down_1, x_res_1)
             x_res_2 = self.iterative_checkpoint(self.enc_block_2, x)
-            x = checkpoint.checkpoint(self.down_2, x_res_2, self.dummy_tensor)
+            x = checkpoint.checkpoint(self.down_2, x_res_2, use_reentrant=False)
             x_res_3 = self.iterative_checkpoint(self.enc_block_3, x)
-            x = checkpoint.checkpoint(self.down_3, x_res_3, self.dummy_tensor)
+            x = checkpoint.checkpoint(self.down_3, x_res_3, use_reentrant=False)
 
             if mode != 'test':
-                x_res_0 = checkpoint.checkpoint(self.crrb0, x_res_0, self.dummy_tensor)
-            x_res_1 = checkpoint.checkpoint(self.crrb1, x_res_1, self.dummy_tensor)
-            x_res_2 = checkpoint.checkpoint(self.crrb2, x_res_2, self.dummy_tensor)
-            x_res_3 = checkpoint.checkpoint(self.crrb3, x_res_3, self.dummy_tensor)
-            x = checkpoint.checkpoint(self.crrb4, x, self.dummy_tensor)
+                x_res_0 = checkpoint.checkpoint(self.crrb0, x_res_0, use_reentrant=False)
+            x_res_1 = checkpoint.checkpoint(self.crrb1, x_res_1, use_reentrant=False)
+            x_res_2 = checkpoint.checkpoint(self.crrb2, x_res_2, use_reentrant=False)
+            x_res_3 = checkpoint.checkpoint(self.crrb3, x_res_3, use_reentrant=False)
+            x = checkpoint.checkpoint(self.crrb4, x, use_reentrant=False)
             
             x = self.iterative_checkpoint(self.bottleneck, x)
             if self.do_ds:
-                x_ds_4 = checkpoint.checkpoint(self.out_4, x, self.dummy_tensor)
+                x_ds_4 = checkpoint.checkpoint(self.out_4, x, use_reentrant=False)
 
-            x_up_3 = checkpoint.checkpoint(self.up_3, x, self.dummy_tensor)
+            x_up_3 = checkpoint.checkpoint(self.up_3, x, use_reentrant=False)
             dec_x = x_res_3 + x_up_3 
             x = self.iterative_checkpoint(self.dec_block_3, dec_x)
             if self.do_ds:
-                x_ds_3 = checkpoint.checkpoint(self.out_3, x, self.dummy_tensor)
+                x_ds_3 = checkpoint.checkpoint(self.out_3, x, use_reentrant=False)
             del x_res_3, x_up_3
 
-            x_up_2 = checkpoint.checkpoint(self.up_2, x, self.dummy_tensor)
+            x_up_2 = checkpoint.checkpoint(self.up_2, x, use_reentrant=False)
             dec_x = x_res_2 + x_up_2 
             x = self.iterative_checkpoint(self.dec_block_2, dec_x)
             if self.do_ds:
-                x_ds_2 = checkpoint.checkpoint(self.out_2, x, self.dummy_tensor)
+                x_ds_2 = checkpoint.checkpoint(self.out_2, x, use_reentrant=False)
             del x_res_2, x_up_2
 
-            x_up_1 = checkpoint.checkpoint(self.up_1, x, self.dummy_tensor)
+            x_up_1 = checkpoint.checkpoint(self.up_1, x, use_reentrant=False)
             dec_x = x_res_1 + x_up_1 
             x = self.iterative_checkpoint(self.dec_block_1, dec_x)
             del x_res_1, x_up_1
             if self.do_ds or mode =='test':
-                x_ds_1 = checkpoint.checkpoint(self.out_1, x, self.dummy_tensor)
+                x_ds_1 = checkpoint.checkpoint(self.out_1, x, use_reentrant=False)
             #Newly added start
             if mode == 'test':
                 #print('returning early')
                 return [x_ds_1]
-            x_up_0 = checkpoint.checkpoint(self.up_0, x, self.dummy_tensor)
+            x_up_0 = checkpoint.checkpoint(self.up_0, x, use_reentrant=False)
             dec_x = x_res_0 + x_up_0 
             x = self.iterative_checkpoint(self.dec_block_0, dec_x)
             del x_res_0, x_up_0, dec_x
 
-            x = checkpoint.checkpoint(self.out_0, x, self.dummy_tensor)
+            x = checkpoint.checkpoint(self.out_0, x, use_reentrant=False)
             
         else:
             x_res_0 = self.enc_block_0(x)
