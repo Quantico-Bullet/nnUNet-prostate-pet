@@ -7,9 +7,9 @@ from nnunetv2.architectures.mednext.efficient_mednext_blocks import *
 class EfficientMedNeXt(nn.Module):
 
     def __init__(self, 
-        in_channels: int, 
+        input_channels: int, 
         n_channels: int,
-        n_classes: int, 
+        num_classes: int, 
         kernel_sizes = [1,3,5],                      # Of course can test kernel_size
         strides=[1,1,1],
         enc_kernel_sizes: int = [1,3,5],
@@ -18,7 +18,7 @@ class EfficientMedNeXt(nn.Module):
         deep_supervision: bool = True,              #False, Can be used to test deep supervision
         do_res: bool = False,                       # Can be used to individually test residual connection
         do_res_up_down: bool = False,               # Additional 'res' connection on up and down convs
-        checkpoint_style: bool = None,              # Either inside block or outside block
+        do_checkpointing: bool = False,              # Either inside block or outside block
         block_counts: list = [2,2,2,2,2,2,2,2,2],   # Can be used to test staging ratio: 
                                                     # [3,3,9,3] in Swin as opposed to [2,2,2,2,2] in nnUNet
         norm_type = 'group',
@@ -29,12 +29,8 @@ class EfficientMedNeXt(nn.Module):
 
         super().__init__()
 
+        self.do_checkpointing = do_checkpointing
         self.do_ds = deep_supervision #deep_supervision
-        assert checkpoint_style in [None, 'outside_block']
-        self.inside_block_checkpointing = False
-        self.outside_block_checkpointing = False
-        if checkpoint_style == 'outside_block':
-            self.outside_block_checkpointing = True
         assert dim in ['2d', '3d']
         print(kernel_sizes)
 
@@ -57,7 +53,7 @@ class EfficientMedNeXt(nn.Module):
         else:
             dec_num_channels =  [uniform_dec_channels for i in range(len(num_channels))] 
         print(dec_num_channels)  
-        self.stem = conv(in_channels, num_channels[0], kernel_size=1)
+        self.stem = conv(input_channels, num_channels[0], kernel_size=1)
         
         self.enc_block_0 = nn.Sequential(*[
             EfficientMedNeXtBlock(
@@ -326,16 +322,16 @@ class EfficientMedNeXt(nn.Module):
                 )
                 for i in range(block_counts[8])]
             )
-            self.out_0 = OutBlock(in_channels=dec_num_channels[0], n_classes=n_classes, dim=dim)
+            self.out_0 = OutBlock(in_channels=dec_num_channels[0], n_classes=num_classes, dim=dim)
             
         # Used to fix PyTorch checkpointing bug
         self.dummy_tensor = nn.Parameter(torch.tensor([1.]), requires_grad=True)  
 
         if deep_supervision: #and mode == 'train':
-            self.out_1 = OutBlock(in_channels=dec_num_channels[1], n_classes=n_classes, dim=dim)#, stride=2)
-            self.out_2 = OutBlock(in_channels=dec_num_channels[2], n_classes=n_classes, dim=dim)#, stride=4)
-            self.out_3 = OutBlock(in_channels=dec_num_channels[3], n_classes=n_classes, dim=dim)#, stride=8)
-            self.out_4 = OutBlock(in_channels=dec_num_channels[4], n_classes=n_classes, dim=dim)#, stride=16)
+            self.out_1 = OutBlock(in_channels=dec_num_channels[1], n_classes=num_classes, dim=dim)#, stride=2)
+            self.out_2 = OutBlock(in_channels=dec_num_channels[2], n_classes=num_classes, dim=dim)#, stride=4)
+            self.out_3 = OutBlock(in_channels=dec_num_channels[3], n_classes=num_classes, dim=dim)#, stride=8)
+            self.out_4 = OutBlock(in_channels=dec_num_channels[4], n_classes=num_classes, dim=dim)#, stride=16)
 
         self.block_counts = block_counts
 
@@ -356,7 +352,7 @@ class EfficientMedNeXt(nn.Module):
         
         x = self.stem(x)
         
-        if True:
+        if self.do_checkpointing:
             x_res_0 = self.iterative_checkpoint(self.enc_block_0, x)
             x = checkpoint.checkpoint(self.down_0, x_res_0, self.dummy_tensor)
             x_res_1 = self.iterative_checkpoint(self.enc_block_1, x)
@@ -407,7 +403,6 @@ class EfficientMedNeXt(nn.Module):
             del x_res_0, x_up_0, dec_x
 
             x = checkpoint.checkpoint(self.out_0, x, self.dummy_tensor)
-            #newly added end
             
         else:
             x_res_0 = self.enc_block_0(x)
@@ -452,7 +447,6 @@ class EfficientMedNeXt(nn.Module):
             if self.do_ds or mode =='test':
                 x_ds_1 = self.out_1(x)
             
-            #newly added start
             if mode == 'test':
                 return [x_ds_1]
             x_up_0 = self.up_0(x)
@@ -460,12 +454,10 @@ class EfficientMedNeXt(nn.Module):
             x = self.dec_block_0(dec_x)
             del x_res_0, x_up_0, dec_x
             x = self.out_0(x)
-            #newly added end
             
         if self.do_ds:
             return [x, x_ds_1, x_ds_2, x_ds_3, x_ds_4]
         else: 
-            #print('returning final')
             return x
 
 

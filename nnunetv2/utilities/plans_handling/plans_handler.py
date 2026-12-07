@@ -44,6 +44,8 @@ class ConfigurationManager(object):
                 network_class_name = "dynamic_network_architectures.architectures.unet.PlainConvUNet"
             elif unet_class_name == 'ResidualEncoderUNet':
                 network_class_name = "dynamic_network_architectures.architectures.residual_unet.ResidualEncoderUNet"
+            elif unet_class_name == "EfficientMedNeXt":
+                network_class_name = "nnunetv2.architectures.mednext.EfficientMedNeXt.EfficientMedNeXt"
             else:
                 raise RuntimeError(f'Unknown architecture {unet_class_name}. This conversion only supports '
                                    f'PlainConvUNet and ResidualEncoderUNet')
