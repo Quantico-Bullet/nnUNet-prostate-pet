@@ -350,9 +350,9 @@ class EfficientMedNeXt(nn.Module):
         x = self.stem(x)
         
         if self.do_checkpointing:
-            x_res_0 = self.iterative_checkpoint(self.enc_block_0, x, use_reentrant=False)
+            x_res_0 = self.iterative_checkpoint(self.enc_block_0, x)
             x = checkpoint.checkpoint(self.down_0, x_res_0)
-            x_res_1 = self.iterative_checkpoint(self.enc_block_1, x, use_reentrant=False)
+            x_res_1 = self.iterative_checkpoint(self.enc_block_1, x)
             x = checkpoint.checkpoint(self.down_1, x_res_1)
             x_res_2 = self.iterative_checkpoint(self.enc_block_2, x)
             x = checkpoint.checkpoint(self.down_2, x_res_2, use_reentrant=False)
