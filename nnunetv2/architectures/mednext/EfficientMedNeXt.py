@@ -29,7 +29,7 @@ class EfficientMedNeXt(nn.Module):
 
         super().__init__()
 
-        self.do_checkpointing = do_checkpointing
+        self.do_checkpointing = False
         self.do_ds = deep_supervision #deep_supervision
         assert dim in ['2d', '3d']
         print(kernel_sizes)
