@@ -29,7 +29,7 @@ class EfficientMedNeXt(nn.Module):
 
         super().__init__()
 
-        self.do_checkpointing = False
+        self.do_checkpointing = do_checkpointing
         self.do_ds = deep_supervision #deep_supervision
         assert dim in ['2d', '3d']
         print(kernel_sizes)
@@ -156,15 +156,15 @@ class EfficientMedNeXt(nn.Module):
         )
 
         self.crrb4 = EfficientMedNeXtBlock(
-                in_channels=num_channels[4],
-                out_channels=dec_num_channels[4],
-                kernel_sizes=dec_kernel_sizes,
-                strides = strides,
-                do_res=do_res,
-                norm_type=norm_type,
-                dim=dim,
-                grn=grn
-                )
+            in_channels=num_channels[4],
+            out_channels=dec_num_channels[4],
+            kernel_sizes=dec_kernel_sizes,
+            strides = strides,
+            do_res=do_res,
+            norm_type=norm_type,
+            dim=dim,
+            grn=grn
+        )
         
         self.bottleneck = nn.Sequential(*[
             EfficientMedNeXtBlock(
@@ -324,11 +324,10 @@ class EfficientMedNeXt(nn.Module):
             )
             self.out_0 = OutBlock(in_channels=dec_num_channels[0], n_classes=num_classes, dim=dim) 
 
-        if deep_supervision: #and mode == 'train':
-            self.out_1 = OutBlock(in_channels=dec_num_channels[1], n_classes=num_classes, dim=dim)#, stride=2)
-            self.out_2 = OutBlock(in_channels=dec_num_channels[2], n_classes=num_classes, dim=dim)#, stride=4)
-            self.out_3 = OutBlock(in_channels=dec_num_channels[3], n_classes=num_classes, dim=dim)#, stride=8)
-            self.out_4 = OutBlock(in_channels=dec_num_channels[4], n_classes=num_classes, dim=dim)#, stride=16)
+        self.out_1 = OutBlock(in_channels=dec_num_channels[1], n_classes=num_classes, dim=dim)
+        self.out_2 = OutBlock(in_channels=dec_num_channels[2], n_classes=num_classes, dim=dim)
+        self.out_3 = OutBlock(in_channels=dec_num_channels[3], n_classes=num_classes, dim=dim)
+        self.out_4 = OutBlock(in_channels=dec_num_channels[4], n_classes=num_classes, dim=dim)
 
         self.block_counts = block_counts
 
@@ -351,9 +350,9 @@ class EfficientMedNeXt(nn.Module):
         
         if self.do_checkpointing:
             x_res_0 = self.iterative_checkpoint(self.enc_block_0, x)
-            x = checkpoint.checkpoint(self.down_0, x_res_0)
+            x = checkpoint.checkpoint(self.down_0, x_res_0, use_reentrant=False)
             x_res_1 = self.iterative_checkpoint(self.enc_block_1, x)
-            x = checkpoint.checkpoint(self.down_1, x_res_1)
+            x = checkpoint.checkpoint(self.down_1, x_res_1, use_reentrant=False)
             x_res_2 = self.iterative_checkpoint(self.enc_block_2, x)
             x = checkpoint.checkpoint(self.down_2, x_res_2, use_reentrant=False)
             x_res_3 = self.iterative_checkpoint(self.enc_block_3, x)

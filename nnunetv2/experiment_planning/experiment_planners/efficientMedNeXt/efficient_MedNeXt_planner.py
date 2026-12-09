@@ -23,11 +23,11 @@ class EfficientMedNeXtPlanner(ExperimentPlanner):
 
 
     def get_plans_for_configuration(self,
-                                        spacing: Union[np.ndarray, Tuple[float, ...], List[float]],
-                                        median_shape: Union[np.ndarray, Tuple[int, ...]],
-                                        data_identifier: str,
-                                        approximate_n_voxels_dataset: float,
-                                        _cache: dict) -> dict:
+                                    spacing: Union[np.ndarray, Tuple[float, ...], List[float]],
+                                    median_shape: Union[np.ndarray, Tuple[int, ...]],
+                                    data_identifier: str,
+                                    approximate_n_voxels_dataset: float,
+                                    _cache: dict) -> dict:
         def _features_per_stage(num_stages, max_num_features) -> Tuple[int, ...]:
             return tuple([min(max_num_features, self.UNet_base_num_features * 2 ** i) for
                             i in range(num_stages)])
@@ -74,7 +74,7 @@ class EfficientMedNeXtPlanner(ExperimentPlanner):
         architecture_kwargs = {
             'network_class_name': self.UNet_class.__module__ + '.' + self.UNet_class.__name__,
             'arch_kwargs': {
-                'n_channels': 32,
+                'n_channels': 16,
                 'kernel_sizes': [1,3,5],
                 'strides': [1,1,1],
                 'uniform_dec_channels': None,
@@ -86,8 +86,8 @@ class EfficientMedNeXtPlanner(ExperimentPlanner):
             '_kw_requires_import': ()
         }
 
-        batch_size = 1
-        patch_size = [128, 192, 192]
+        batch_size = 2                  # This is fine perhaps...?
+        patch_size = [96, 128, 128]     # We are going for a memory efficient model
 
         return self.assemble_plan(data_identifier, batch_size, patch_size, median_shape, spacing, architecture_kwargs)
 
